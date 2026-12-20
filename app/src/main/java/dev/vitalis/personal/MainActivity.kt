@@ -72,6 +72,28 @@ private suspend fun <T : Record> readSource(client: HealthConnectClient, type: K
 
 class MainActivity : ComponentActivity() {
     private var panels by mutableStateOf<Map<String, Panel>>(emptyMap())
+    private var captureAllowed by mutableStateOf(false)
+    private var captureTimer: Job? = null
+
+    private fun protectScreen() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        captureAllowed = false
+    }
+
+    private fun toggleScreenshots() {
+        captureTimer?.cancel()
+        if (captureAllowed) {
+            protectScreen()
+            return
+        }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        captureAllowed = true
+        captureTimer = lifecycleScope.launch {
+            delay(60_000L)
+            protectScreen()
+        }
+    }
+
     private var status by mutableStateOf("Verificando fontes…")
     private var work: Job? = null
     private val ask = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
@@ -95,6 +117,12 @@ class MainActivity : ComponentActivity() {
                                 Text(status, modifier = Modifier.padding(vertical = 8.dp))
                                 FilledTonalButton(onClick = { refresh() }) { Text("Atualizar") }
                             }
+                        }
+                        OutlinedButton(onClick = { toggleScreenshots() }) {
+                            Text(if (captureAllowed) "Bloquear capturas agora" else "Permitir print por 60 segundos")
+                        }
+                        if (captureAllowed) {
+                            Text("Captura e transmissão de tela liberadas até sair ou completar 60 segundos. Confira os dados antes de compartilhar.", color = Color(0xff8c4100))
                         }
                         Text("Contamos registros por aplicativo. Um registro pode incluir vários passos ou batimentos. A origem não identifica necessariamente o relógio.", color = navy)
                         for ((name, type) in types) {
@@ -126,6 +154,8 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); refresh() }
     override fun onPause() {
+        captureTimer?.cancel()
+        protectScreen()
         work?.cancel()
         panels = emptyMap()
         super.onPause()
