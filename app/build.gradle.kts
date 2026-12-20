@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "dev.vitalis.personal"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "dev.vitalis.personal"
         minSdk = 34
